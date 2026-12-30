@@ -1,16 +1,17 @@
 # KolibriOS on the Asus Eee PC 701
 
-Everything to run KolibriOS on an Eee PC 701 with wifi, the screen at 800x480, and a probe to control it from another
-computer.
+Everything to run KolibriOS on an Eee PC 701 with wifi, the screen at 800x480, a clock that is set from the network, and
+a probe to control it from another computer.
 
 The wifi driver, the Wifi window and the fixes for KolibriOS are not tied to this computer. They are in
 [kolibrios-patches](https://github.com/BitOne/kolibrios-patches), which is a submodule here, in the folder `kolibrios`. This repository adds:
 
 | File or folder | Role |
 |---|---|
-| `build.sh` | Builds the image: everything from `kolibrios`, plus the probe |
+| `build.sh` | Builds the image: everything from `kolibrios`, plus the probe and the clock program |
 | `make_usb.sh` | Makes a USB key that starts it |
 | `app/probe.c` | The probe: the remote control program that runs on the Eee PC |
+| `app/clock.c` | The clock program: sets the clock from a time server |
 | `tools/probe.py` | The client of the probe, for another computer |
 | `tests` | Tests of the probe, and of restart, packet loss and the screen through it |
 
@@ -45,6 +46,15 @@ Then open System panel, Wifi, to choose your network. The
 
 The screen goes to 800x480 only if KolibriOS was started in a video mode with 32 or 16 bits per pixel. Choose one on
 the blue screen.
+
+## The clock
+
+Secure sites do not work when the date is wrong. `/NETWORK/CLOCK` starts with KolibriOS and sleeps until the kernel
+sends the event that says the network address has changed. Then it asks `pool.ntp.org` for the time, sets the clock and
+ends. It tries again until it gets an answer.
+
+The clock is set to UTC. To add hours, give their number in the line of `CLOCK` in `/SETTINGS/AUTORUN.DAT`, for example
+`"1"`. Programs that need UTC, such as browsers, are then wrong by as much.
 
 ## The probe: remote control
 
