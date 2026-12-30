@@ -1,17 +1,18 @@
 # KolibriOS on the Asus Eee PC 701
 
-Everything to run KolibriOS on an Eee PC 701 with wifi, the screen at 800x480, and remote control.
+Everything to run KolibriOS on an Eee PC 701 with wifi, the screen at 800x480, and a probe to control it from another
+computer.
 
 The wifi driver, the Wifi window and the fixes for KolibriOS are not tied to this computer. They are in
 [kolibrios-patches](https://github.com/BitOne/kolibrios-patches), which is a submodule here, in the folder `kolibrios`. This repository adds:
 
 | File or folder | Role |
 |---|---|
-| `build.sh` | Builds the image: everything from `kolibrios`, plus the remote control program |
+| `build.sh` | Builds the image: everything from `kolibrios`, plus the probe |
 | `make_usb.sh` | Makes a USB key that starts it |
-| `app` | The remote control program that runs on the Eee PC |
-| `tools/probe.py` | The remote control client, for another computer |
-| `tests` | Tests of the remote control, and of restart, packet loss and the screen through it |
+| `app/probe.c` | The probe: the remote control program that runs on the Eee PC |
+| `tools/probe.py` | The client of the probe, for another computer |
+| `tests` | Tests of the probe, and of restart, packet loss and the screen through it |
 
 ## Status
 
@@ -47,22 +48,33 @@ Then open System panel, Wifi, to choose your network. The
 The screen goes to 800x480 only if KolibriOS was started in a video mode with 32 or 16 bits per pixel. Choose one on
 the blue screen.
 
-## Remote control
+## The probe: remote control
 
-`tools/probe.py` controls the Eee PC from another computer on the same network: screen copy, keys, mouse,
-programs, files, driver state, and a new `kolibri.img` without moving the USB key. See `tools/probe.py --help`.
+The probe is a small program, `/NETWORK/PROBE`, that starts with KolibriOS and listens on TCP port 7012.
+`tools/probe.py` talks to it from another computer on the same network. It needs only Python 3:
+
+| Command | What it does |
+|---|---|
+| `tools/probe.py find` | Finds the Eee PC on the network |
+| `tools/probe.py info` | Shows the wifi state, the driver load and the driver log |
+| `tools/probe.py shot screen.png` | Copies the screen |
+| `tools/probe.py click 100 200` | Clicks. `type`, `key` and `scan` send text and keys |
+| `tools/probe.py ps` | Lists programs. `run` and `kill` start and stop them |
+| `tools/probe.py lag` | Measures how long programs are kept waiting |
+| `tools/probe.py get PATH FILE` | Reads a file. `put` writes one, `ls` lists a folder |
+| `tools/probe.py update dist/kolibri.img` | Replaces the image on the disk, without moving the USB key |
+| `tools/probe.py reboot` | Restarts the Eee PC |
+
+`tools/probe.py --help` has the full list.
 
 It works only if `probe.ini` is next to `kolibri.img` on the disk. Make it once, in the top folder of this project:
 
     (umask 077; printf '[probe]\r\nkey=%s\r\n' "$(openssl rand -hex 32)" > probe.ini)
 
-That file holds a secret key. Whoever has it
-controls the machine, so do not share it. `make_usb.sh` copies it to the key. Delete it from the disk to turn
-the remote control off. Each request is signed with the key, but the traffic is not encrypted by the probe:
+That file holds a secret. Whoever has it controls the machine, so do not share it. `make_usb.sh` copies it to
+the USB key. Delete it from the disk to turn the probe off. Each request is signed with the secret, but the traffic is not encrypted by the probe:
 other computers on your network could read the screen copies and files that are sent.
 KolibriOS shows a message when the probe starts.
-
-The image has `/NETWORK/PROBE` and a line in `AUTORUN.DAT` for it.
 
 ## Tests
 
