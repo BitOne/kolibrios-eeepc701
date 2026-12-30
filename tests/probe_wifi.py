@@ -1,6 +1,7 @@
 """usage: probe_wifi.py <usb key image> yes|no
 Tells if the probe answers over the simulated wifi. The key must hold wifi.ini, and probe.ini for "yes"."""
-import sys
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kolibrios", "tests"))
 from harness import *
 
 disk, want = sys.argv[1:3]

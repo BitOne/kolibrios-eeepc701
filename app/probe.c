@@ -1,6 +1,6 @@
 #include "store.h"
 #include "cards.h"
-#include "../driver/net80211/crypto.h"
+#include "../kolibrios/driver/net80211/crypto.h"
 
 #define PORT 7012
 #define CHUNK 65536

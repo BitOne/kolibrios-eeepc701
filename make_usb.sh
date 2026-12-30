@@ -1,10 +1,10 @@
 #!/bin/bash
-# usage: sudo eeepc701/make_usb.sh /dev/sdX
+# usage: sudo make_usb.sh /dev/sdX
 # Writes dist/kolibri.img, and probe.ini if there is one. Needs mtools, syslinux and dosfstools.
 # Erases a USB key and makes it start KolibriOS. A disk image also works, for tests.
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C MTOOLS_SKIP_CHECK=1
-root=$(cd "$(dirname "$0")/.." && pwd); boot=$root/dist/usb; disk=${1:-}
+root=$(cd "$(dirname "$0")" && pwd); boot=$root/dist/usb; disk=${1:-}
 if [ ! -d "$boot" ]; then
 	boot=$(mktemp -d); trap 'rm -rf "$boot"' EXIT
 	for tool in mcopy syslinux; do ln -s "$(command -v $tool || echo "/missing/$tool")" "$boot/$tool"; done
@@ -18,7 +18,7 @@ stop() { echo "STOP: $*. Nothing was changed." >&2; exit 1; }
 for file in mcopy syslinux memdisk mbr.bin; do
 	[ -e "$boot/$file" ] || stop "$file is missing, install mtools and syslinux"
 done
-[ -f "$root/dist/kolibri.img" ] || stop "dist/kolibri.img is missing, run eeepc701/build.sh first"
+[ -f "$root/dist/kolibri.img" ] || stop "dist/kolibri.img is missing, run build.sh first"
 
 if [ -b "$disk" ]; then
 	[ "$(id -u)" = 0 ] || stop "run this with sudo"
@@ -36,7 +36,7 @@ if [ -b "$disk" ]; then
 elif [ -f "$disk" ]; then
 	size=$(stat -c %s "$disk")
 else
-	stop "usage: sudo eeepc701/make_usb.sh /dev/sdX"
+	stop "usage: sudo make_usb.sh /dev/sdX"
 fi
 
 work=$(mktemp -d); trap 'rm -rf "$work" ${own:+"$own"}' EXIT
