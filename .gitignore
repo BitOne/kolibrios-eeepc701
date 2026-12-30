@@ -1,0 +1,6 @@
+dist/
+probe.ini
+wifi.ini
+build/
+__pycache__/
+*.img
