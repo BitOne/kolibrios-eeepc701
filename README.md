@@ -1,3 +1,5 @@
+> The code of this repository was written by AI under human supervision.
+
 # KolibriOS on the Asus Eee PC 701
 
 Everything to run KolibriOS on an Eee PC 701 with wifi, the screen at 800x480, a clock that is set from the network, and
