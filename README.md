@@ -52,11 +52,19 @@ the blue screen.
 ## The clock
 
 Secure sites do not work when the date is wrong. `/NETWORK/CLOCK` starts with KolibriOS and sleeps until the kernel
-sends the event that says the network address has changed. Then it asks `pool.ntp.org` for the time, sets the clock and
-ends. It tries again until it gets an answer.
+sends the event that says the network address has changed. Then it asks `pool.ntp.org` for the time and sets the clock.
+It tries again until it gets an answer.
 
-The clock is set to UTC. To add hours, give their number in the line of `CLOCK` in `/SETTINGS/AUTORUN.DAT`, for example
-`"1"`. Programs that need UTC, such as browsers, are then wrong by as much.
+The clock shows UTC. To show the time of your place, add a line to the `[system]` part of `/SETTINGS/SYSTEM.INI`. It has
+the form of the `TZ` variable on Linux. This is the one for Paris, Berlin and Madrid:
+
+    timezone=CET-1CEST,M3.5.0,M10.5.0/3
+
+`TIMEZONE='CET-1CEST,M3.5.0,M10.5.0/3' ./build.sh ...` puts it in the image. In a zone with summer time `CLOCK` stays in
+memory and changes the hour on the right day. Programs that need UTC, such as browsers, must read this line too.
+NetSurf does this.
+
+`tests/zone.c` compares the time zone code with the C library of Linux.
 
 ## The probe: remote control
 

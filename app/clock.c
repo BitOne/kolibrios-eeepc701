@@ -1,8 +1,13 @@
 /*
- * Set the clock from a time server once the network works, then end.
- * The clock is set to UTC, plus the hours given as the parameter.
+ * Set the clock from a time server once the network works. The clock shows the
+ * time of the zone in the line timezone= of SETTINGS, or UTC without this line.
+ * In a zone with summer time the program stays and changes the hour twice a year.
  */
 #include "kos.h"
+#include "zone.h"
+
+#define SETTINGS "/sys/settings/system.ini"
+#define QUARTER 900
 
 #define SERVER "\4pool\3ntp\3org"
 #define SINCE_1900 2208988800u
@@ -10,7 +15,7 @@
 #define LONGEST_WAIT 6400
 #define NETWORK_EVENT 0x200
 
-extern char params[];
+static struct zone zone;
 
 void *memset(void *to, int value, size_t n)
 {
@@ -144,15 +149,53 @@ static void set_clock(uint32_t t)
 	sys(22, 0, bcd(second % 60) << 16 | bcd(second / 60 % 60) << 8 | bcd(second / 3600), 0, 0, 0);
 }
 
-/** Read the hours of the parameter, such as 1 or -5. */
-static int hours(void)
+static int from_bcd(int v)
 {
-	const char *s = params;
-	int v = 0, minus = *s == '-';
+	return (v >> 4 & 15) * 10 + (v & 15);
+}
 
-	for (s += minus || *s == '+'; *s >= '0' && *s <= '9' && v < 100; s++)
-		v = v * 10 + *s - '0';
-	return v > 14 ? 0 : minus ? -v : v;
+/** Read the clock as seconds since 1970. Reads again if the hour changed meanwhile. */
+static uint32_t read_clock(void)
+{
+	int time, date;
+
+	do {
+		time = sys(3, 0, 0, 0, 0, 0);
+		date = sys(29, 0, 0, 0, 0, 0);
+	} while ((sys(3, 0, 0, 0, 0, 0) & 255) != (time & 255));
+	return date_seconds(2000 + from_bcd(date), from_bcd(date >> 8), from_bcd(date >> 16)) +
+	       from_bcd(time) * 3600 + from_bcd(time >> 8) * 60 + from_bcd(time >> 16);
+}
+
+/** Read the time zone from the settings of the system. */
+static void read_zone(void)
+{
+	static char text[4096];
+	struct __attribute__((packed)) { uint32_t fn, pos, high, size; void *data; char zero; const char *name; } f =
+		{ 0, 0, 0, sizeof(text) - 1, text, 0, SETTINGS };
+	char *value;
+
+	sys(70, (int)&f, 0, 0, 0, 0);
+	value = zone_find(text);
+	zone_read(&zone, value ? value : "UTC0");
+}
+
+/** Change the hour when summer time starts or ends. Zones change at a full quarter of an hour. */
+static void follow_summer_time(int offset)
+{
+	uint32_t utc;
+	int next;
+
+	while (zone.changes) {
+		utc = read_clock() - offset;
+		next = zone_offset(&zone, utc);
+		if (next != offset) {
+			set_clock(utc + next);
+			offset = next;
+			board("clock: summer time changed\r\n");
+		}
+		wait((QUARTER - utc % QUARTER) * 100);
+	}
 }
 
 /** Ask the time server once. Returns 1 if the clock was set. */
@@ -173,8 +216,10 @@ static int sync(int d)
 	    read32(p + 28) != read32(question + 44) || t < YEAR_2025)
 		return 0;
 	wait(100 - p[44] * 100 / 256);
-	set_clock(t + 1 + hours() * 3600);
+	t++;
+	set_clock(t + zone_offset(&zone, t));
 	board("clock: set from the network\r\n");
+	follow_summer_time(zone_offset(&zone, t));
 	return 1;
 }
 
@@ -183,6 +228,7 @@ void main(void)
 {
 	int pause = 200, d;
 
+	read_zone();
 	sys(40, NETWORK_EVENT, 0, 0, 0, 0);
 	for (;;) {
 		while (!(d = card()))
