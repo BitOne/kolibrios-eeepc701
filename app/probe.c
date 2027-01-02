@@ -11,6 +11,7 @@ struct file_answer { int error, done; };
 static uint8_t in[CHUNK + 1024], out[CHUNK + 1024], session[20];
 static char key[65];
 static uint32_t in_seq;
+static volatile int watch_limit, last_contact;
 
 void *memcpy(void *d, const void *s, size_t n)
 {
@@ -164,6 +165,23 @@ static void hard_reset(void)
 	__asm__ volatile("outb %b0, %w1" : : "a"(6), "d"(0xcf9));
 }
 
+/**
+ * Restart the machine when nobody has sent a request for watch_limit hundredths of a second. This thread
+ * must not use the network: when the network code of the kernel is stuck, each network call waits for ever.
+ */
+__attribute__((noreturn)) static void watch(void)
+{
+	for (;;) {
+		sys(5, 100, 0, 0, 0, 0);
+		if (!watch_limit || uptime() - last_contact < watch_limit)
+			continue;
+		watch_limit = 0;
+		hard_reset();
+		sys(5, 300, 0, 0, 0, 0);
+		sys(18, 9, 3, 0, 0, 0);
+	}
+}
+
 /** Carry out one request. Returns the size of the answer in o. */
 static int command(uint8_t *c, int n, uint8_t *o)
 {
@@ -240,6 +258,10 @@ static int command(uint8_t *c, int n, uint8_t *o)
 		else
 			sys(18, 9, a, 0, 0, 0);
 		return 1;
+	case 'A':
+		watch_limit = a ? (a < 60 ? 60 : a > 3600 ? 3600 : a) * 100 : 0;
+		*(int *)o = watch_limit / 100;
+		return 4;
 	case 'L': case 'F':
 		if (b > (c[0] == 'L' ? 200 : CHUNK))
 			return 0;
@@ -316,6 +338,7 @@ static void serve(int s)
 		hmac_sha1(session, 20, in, n + 4, want);
 		if (ct_differs(mac, want, 20))
 			return;
+		last_contact = uptime();
 		*(int *)out = command(in + 4, n, out + 4);
 		if (transmit(s, out, *(int *)out + 4))
 			return;
@@ -361,6 +384,7 @@ static void notify(int ip)
 /** Without a probe.ini next to kolibri.img the program ends, and nothing listens. */
 void main(void)
 {
+	static uint32_t stack[1024];
 	uint8_t a[18] = { 2, 0, PORT >> 8, PORT & 255 };
 	int i, s, c, ip, err;
 
@@ -369,6 +393,7 @@ void main(void)
 	if (!key[0])
 		return;
 	sys(40, 0x80, 0, 0, 0, 0);
+	sys(51, 1, (int)watch, (int)(stack + 1024), 0, 0);
 	for (;;) {
 		while (!(ip = address()))
 			sys(5, 100, 0, 0, 0, 0);

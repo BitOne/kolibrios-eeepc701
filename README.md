@@ -73,9 +73,14 @@ The probe is a small program, `/NETWORK/PROBE`, that starts with KolibriOS and l
 | `tools/probe.py lag` | Measures how long programs are kept waiting |
 | `tools/probe.py get PATH FILE` | Reads a file. `put` writes one, `ls` lists a folder |
 | `tools/probe.py update dist/kolibri.img` | Replaces the image on the disk, without moving the USB key |
+| `tools/probe.py watch 600` | Restarts the Eee PC if no request comes for 600 seconds. `watch 0` stops it |
 | `tools/probe.py reboot` | Restarts the Eee PC |
 
 `tools/probe.py --help` has the full list.
+
+The watchdog is for tests without a person next to the machine. It is off at each start. It works when the network code
+of the kernel is stuck, because its thread makes no network calls. It resets the chipset at once, so unsaved work is
+lost. It cannot help when the whole kernel is frozen.
 
 It works only if `probe.ini` is next to `kolibri.img` on the disk. Make it once, in the top folder of this project:
 

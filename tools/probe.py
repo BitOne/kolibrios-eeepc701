@@ -15,6 +15,7 @@ usage: probe.py [--host ADDRESS] [--key FILE] command
   board                   read the debug board
   ls PATH | get PATH FILE | put FILE PATH
   update KOLIBRI.IMG      replace the image on the disk it starts from, and check it
+  watch SECONDS           restart the machine if no request comes for so long: 60 to 3600, 0 to stop
   reboot                  restart, with a direct reset if the normal way takes over 15 seconds
 """
 import argparse, concurrent.futures, hashlib, hmac, os, socket, struct, sys, time, zlib
@@ -197,6 +198,13 @@ class Probe:
             raise SystemExit("the image on the disk is damaged, do not restart, run update again")
         return home
 
+    def watch(self, seconds):
+        """Arm the watchdog, or stop it with 0. A restart also stops it. Returns the time in use."""
+        r = self.call("A", seconds)
+        if len(r) != 4:
+            raise SystemExit("this probe has no watchdog")
+        return struct.unpack("<i", r)[0]
+
     def reboot(self):
         """Restart. The probe is stopped first, so a stuck restart can only be reset while the probe still answers."""
         time.sleep(2)
@@ -293,6 +301,9 @@ def main():
         print("written and checked")
     elif o.command == "update":
         print("new image in", k.update(open(a[0], "rb").read()), ": it is used after a restart")
+    elif o.command == "watch":
+        n = k.watch(int(a[0]))
+        print(f"restart after {n} seconds without a request" if n else "watchdog stopped")
     elif o.command == "reboot":
         print(k.reboot())
     else:
